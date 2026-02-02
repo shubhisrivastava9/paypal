@@ -1,0 +1,67 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+
+  cloud:
+    gateway:
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin
+      httpclient:
+        connect-timeout: 5000           # Connection timeout in ms
+        response-timeout: 10000          # Response timeout in ms
+        max-connections: 200             # Max concurrent connections
+        pool:
+          max-idle-time: 30000           # Max idle time in ms
+          acquire-timeout: 5000          # Timeout to acquire a connection
+        ssl:
+          use-insecure-trust-manager: true  # Accept self-signed certs (for dev only)
+      routes:
+        # user microservice
+        - id: user-service
+          uri: http://localhost:8081
+          predicates:
+            - Path=/auth/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 10
+                redis-rate-limiter.burstCapacity: 20
+                redis-rate-limiter-requestedToken: 1
+
+        # transaction microservice
+        - id: transaction-service
+          uri: http://localhost:8082
+          predicates:
+            - Path=/api/transactions/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 10
+                redis-rate-limiter.burstCapacity: 20
+                redis-rate-limiter-requestedToken: 1
+
+        # reward microservice
+        - id: reward-service
+          uri: http://localhost:8089
+          predicates:
+            - Path=/api/rewards/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 10
+                redis-rate-limiter.burstCapacity: 20
+
+        # notification microservice
+        - id: notification-service
+          uri: http://localhost:8084
+          predicates:
+            - Path=/api/notifications/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 10
+                redis-rate-limiter.burstCapacity: 20
+                redis-rate-limiter-requestedToken: 1
